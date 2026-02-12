@@ -71,6 +71,8 @@ def run_linkedin_bot():
         helper.error_screenshot('linkedin_error')
         raise
     finally:
+        print("\nReturning to AdsPower profile page...")
+        config.return_to_profile_home(config.LI_PROFILE_ID)
         config.close_browser(config.LI_PROFILE_ID)
 
 if __name__ == "__main__":

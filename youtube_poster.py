@@ -15,6 +15,20 @@ import config
 
 auto_setup(__file__, devices=["Windows:///"])
 
+def optional_safe_touch(helper, template_name, **kwargs):
+    """Attempt click without crashing when a template is missing."""
+    try:
+        return helper.safe_touch(template_name, **kwargs)
+    except FileNotFoundError:
+        return False
+
+def optional_safe_exists(helper, template_name, **kwargs):
+    """Attempt existence check without crashing when a template is missing."""
+    try:
+        return helper.safe_exists(template_name, **kwargs)
+    except FileNotFoundError:
+        return False
+
 def run_youtube_bot():
     """Main YouTube posting workflow"""
     
@@ -60,12 +74,12 @@ def run_youtube_bot():
             keyevent("^a")
             time.sleep(0.5)
             keyevent("{BACKSPACE}")
-            helper.paste_text(config.YT_TITLE, human_like=True)
+            helper.paste_text(config.YT_TITLE)
             helper.human_delay(1, 2)
         
         # Description
         if config.YT_DESC and helper.safe_touch('description_box', timeout=5):
-             helper.paste_text_text(config.YT_DESC, human_like=True)
+             helper.paste_text(config.YT_DESC)
 
         # --- IMPROVED SCROLLING LOGIC FOR "NOT FOR KIDS" ---
         print("      Searching for 'Not made for kids' button...")
@@ -122,17 +136,23 @@ def run_youtube_bot():
         if not helper.safe_touch('publish_button', timeout=10):
             raise Exception("Publish button not found")
 
-        # Verify
-        print("\n✓ Verifying publication...")
-        result = helper.verify_success(
-            success_templates=['video_published_text', 'close_button'],
-            timeout=30
-        )
-        
-        if result == 'success':
-            print("\n✅ SUCCESS: YouTube Short published!")
+        # Verify / Close dialog
+        print("\n[OK] Verifying publication and closing dialog...")
+        published = optional_safe_exists(helper, "video_published_text", timeout=20)
+
+        closed = optional_safe_touch(helper, "close_button", timeout=8, threshold=0.75)
+        if closed:
+            print("      Closed processing dialog.")
+            published = True
         else:
-            print("\n⚠️  WARNING: Could not verify publication explicitly.")
+            print("      Close button not found. Trying ESC fallback...")
+            pyautogui.press("esc")
+            time.sleep(1)
+
+        if published:
+            print("\nSUCCESS: YouTube Short published!")
+        else:
+            print("\nWARNING: Could not verify publication explicitly.")
             
     except Exception as e:
         print(f"\n❌ ERROR: {e}")
@@ -140,6 +160,8 @@ def run_youtube_bot():
         raise
     
     finally:
+        print("\nReturning to AdsPower profile page...")
+        config.return_to_profile_home(config.YT_PROFILE_ID)
         print("\nClosing browser...")
         config.close_browser(config.YT_PROFILE_ID)
 

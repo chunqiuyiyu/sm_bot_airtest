@@ -39,16 +39,55 @@ def run_pinterest_bot():
         
         # Step 3: Fill title (Paste method)
         print(f"\n[3/6] Entering title...")
-        if helper.safe_touch('title_field', timeout=15):
-            helper.paste_text(config.PIN_TITLE) #
+        title_focused = False
+        for i in range(6):
+            if helper.safe_touch('title_field', timeout=4):
+                title_focused = True
+                break
+            if helper.safe_touch('title_field', timeout=2, threshold=0.7):
+                title_focused = True
+                break
+            print(f"   [WARN] Title field not found; scrolling down ({i+1}/6)...")
+            pyautogui.scroll(-400)
+            time.sleep(0.8)
+
+        if not title_focused and helper.safe_touch('description_field', timeout=5):
+            pyautogui.hotkey('shift', 'tab')
+            time.sleep(0.3)
+            title_focused = True
+        elif not title_focused:
+            print("   [WARN] Title field still not found; attempting to focus with TAB")
+            pyautogui.press('tab')
+            time.sleep(0.3)
+            title_focused = True
+
+        if title_focused:
+            helper.paste_text(config.PIN_TITLE)
             helper.human_delay(1, 2)
         
         # Step 4: Fill description
         print(f"\n[4/6] Entering description...")
-        pyautogui.press('tab')
-        time.sleep(0.5)
-        helper.paste_text(config.PIN_DESCRIPTION) #
-        helper.human_delay(1, 2)
+        desc_focused = False
+        for i in range(6):
+            if helper.safe_touch('description_field', timeout=4):
+                desc_focused = True
+                break
+            if helper.safe_touch('description_field', timeout=2, threshold=0.7):
+                desc_focused = True
+                break
+            print(f"   [WARN] Description field not found; scrolling down ({i+1}/6)...")
+            pyautogui.scroll(-400)
+            time.sleep(0.8)
+
+        if not desc_focused:
+            print("   [WARN] Description field still not found; attempting to focus with TAB")
+            pyautogui.press('tab')
+            time.sleep(0.3)
+            desc_focused = True
+
+        if desc_focused:
+            helper.paste_text(config.PIN_DESCRIPTION)
+            helper.human_delay(1, 2)
         
         # Step 5: Select board
         print(f"\n[5/6] Selecting board: '{config.PIN_BOARD}'")
@@ -64,16 +103,30 @@ def run_pinterest_bot():
         if not helper.safe_touch('publish_button', timeout=10):
             raise Exception("Publish button not found")
         
-        print("\n✓ Verifying publication...")
-        result = helper.verify_success(success_templates=['saved_text'], timeout=30)
-        if result == 'success':
-            print("\n✅ SUCCESS: Pinterest pin published!")
+        # Verification (fallback if saved_text template doesn't exist)
+        helper.human_delay(3, 5)
+        saved_text_path = os.path.join('templates', 'pinterest', 'saved_text.png')
+        if os.path.exists(saved_text_path):
+            print("\nVerifying publication...")
+            result = helper.verify_success(success_templates=['saved_text'], timeout=30)
+            if result == 'success':
+                print("\n[OK] SUCCESS: Pinterest pin published!")
+            else:
+                print("\n[WARN] Could not verify publication explicitly.")
+        else:
+            print("\nVerifying publication (fallback)...")
+            if not helper.safe_exists('publish_button', timeout=5):
+                print("\n[OK] Publish button gone (likely published).")
+            else:
+                print("\n[WARN] Publish button still visible - check manually.")
 
     except Exception as e:
         print(f"\n❌ ERROR: {e}")
         helper.error_screenshot('pinterest_error')
         raise
     finally:
+        print("\nReturning to AdsPower profile page...")
+        config.return_to_profile_home(config.PIN_PROFILE_ID)
         config.close_browser(config.PIN_PROFILE_ID)
 
 if __name__ == "__main__":
