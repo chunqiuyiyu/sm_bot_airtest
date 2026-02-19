@@ -143,6 +143,11 @@ def run_tiktok_bot():
         print(f"\n[5/6] Entering Caption...")
         if helper.safe_touch('caption_editor', timeout=10):
             helper.human_delay(1, 2)
+            # Clear any existing text before pasting
+            pyautogui.hotkey('ctrl', 'a')
+            time.sleep(0.3)
+            pyautogui.press('delete')
+            time.sleep(0.3)
             # Use Paste Text from updated helper
             helper.paste_text(config.TT_CAPTION)
             helper.human_delay(2, 3)

@@ -71,12 +71,20 @@ def run_youtube_bot():
         
         # Title
         if helper.safe_touch('title_box', timeout=10):
-            keyevent("^a")
             time.sleep(0.5)
-            keyevent("{BACKSPACE}")
+            # Triple-click to select all text in the title field
+            pyautogui.hotkey('ctrl', 'a')
+            time.sleep(0.3)
+            pyautogui.press('backspace')
+            time.sleep(0.3)
+            # Double-check it's clear
+            pyautogui.hotkey('ctrl', 'a')
+            time.sleep(0.2)
+            pyautogui.press('backspace')
+            time.sleep(0.3)
             helper.paste_text(config.YT_TITLE)
             helper.human_delay(1, 2)
-        
+            
         # Description
         if config.YT_DESC and helper.safe_touch('description_box', timeout=5):
              helper.paste_text(config.YT_DESC)

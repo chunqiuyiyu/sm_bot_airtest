@@ -89,15 +89,30 @@ def run_pinterest_bot():
             helper.paste_text(config.PIN_DESCRIPTION)
             helper.human_delay(1, 2)
         
-        # Step 5: Select board
+         # Step 5: Select board
         print(f"\n[5/6] Selecting board: '{config.PIN_BOARD}'")
         if helper.safe_touch('board_dropdown', timeout=10):
-            helper.human_delay(1, 2)
-            if helper.safe_touch('board_search_field', timeout=5):
-                helper.paste_text(config.PIN_BOARD)
-                helper.human_delay(2, 3)
+            helper.human_delay(1.5, 2.5)
+            
+            # After clicking dropdown, Pinterest focuses a search field automatically.
+            # Try clicking the search field template first; if not found, just type directly.
+            helper.safe_touch('board_search_field', timeout=3)  # optional, non-blocking
+            time.sleep(0.5)
+
+            # Ensure focus by clicking the center of where the search box appears,
+            # then paste the board name
+            import pyperclip
+            pyperclip.copy(config.PIN_BOARD)
+            time.sleep(0.3)
+            pyautogui.hotkey('ctrl', 'v')
+            helper.human_delay(2, 3)
+
+            # Wait for board option to appear and press Enter (or click first result)
+            if not helper.safe_touch('board_option', timeout=5):
                 pyautogui.press('enter')
-        
+        else:
+            print("   [WARN] Board dropdown not found, skipping board selection")
+
         # Step 6: Publish
         print("\n[6/6] Publishing pin...")
         if not helper.safe_touch('publish_button', timeout=10):
