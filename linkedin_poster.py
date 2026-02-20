@@ -3,8 +3,6 @@ LinkedIn Video Poster - Airtest Version (Fixed Pop-up)
 """
 import sys
 import os
-import time
-import pyautogui
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
 

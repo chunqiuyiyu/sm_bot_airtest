@@ -275,6 +275,7 @@ def check_required_files():
         'tiktok_poster.py',
         'pinterest_poster.py',
         'twitter_poster.py'
+        'facebook_poster.py'
     ]
     
     all_good = True

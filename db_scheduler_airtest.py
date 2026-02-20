@@ -22,6 +22,7 @@ try:
     import tiktok_poster
     import pinterest_poster
     import twitter_poster
+    import facebook_poster
     import force_reset
 except ImportError as e:
     print(f"ERROR: Missing bot file. {e}")
@@ -34,7 +35,8 @@ BOT_MAP = {
     "LinkedIn Video": linkedin_poster.run_linkedin_bot,
     "TikTok": tiktok_poster.run_tiktok_bot,
     "Pinterest Idea": pinterest_poster.run_pinterest_bot,
-    "Twitter": twitter_poster.run_twitter_bot
+    "Twitter": twitter_poster.run_twitter_bot,
+    "Facebook": facebook_poster.run_facebook_bot
 }
 
 
@@ -261,6 +263,11 @@ def inject_config_for_platform(platform, job_data, profile_id):
         config.TWITTER_CAPTION = job_data['title']
         config.TWITTER_MEDIA_PATH = job_data['path']
         config.TWITTER_PROFILE_ID = profile_identifier
+    
+    elif platform == "Facebook":
+        config.FB_CAPTION    = job_data['title']
+        config.FB_MEDIA_PATH = job_data['path']
+        config.FB_PROFILE_ID = profile_identifier
 
 
 def main():
