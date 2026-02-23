@@ -31,7 +31,6 @@ def navigate_via_google_search():
     print("      Performing 'Google Hop' to bypass security...")
     
     sw, sh = pyautogui.size()
-    pyautogui.click(sw//2, sh//2) 
     
     # 1. Go to Google
     pyautogui.hotkey('ctrl', 'l')
@@ -40,52 +39,51 @@ def navigate_via_google_search():
     pyautogui.press('enter')
     
     print("      Waiting for Google...")
-    time.sleep(4)
+    time.sleep(3)
     
     # 2. Search for TikTok Upload
-    # Google auto-focuses the search box, so we just type
+    # Google auto-focuses the search box, but we click to be safe
+    pyautogui.click(sw//2, sh//2) 
+    time.sleep(0.5)
+    
     print("      Searching for TikTok...")
     config.human_type("tiktok upload")
     time.sleep(0.5)
     pyautogui.press('enter')
-    time.sleep(3)
+    time.sleep(3) # Wait for results to load
     
-    # 3. Click the first result
-    # We use a blind click strategy (usually the first result is near the top)
-    # Or we use 'Tab' to navigate results safely
-    print("      Selecting search result...")
+    # 3. Click the first result using Coordinates (Blind Click)
+    # The 'Ctrl+F' method is flaky. Clicking the screen is more reliable.
+    print("      Clicking first result (Coordinate Method)...")
     
-    # Press Tab a few times to skip "Skip to content" etc
-    for _ in range(5):
-        pyautogui.press('tab')
-        time.sleep(0.2)
-        
-    # Now look for the link using image or just Click slightly down
-    # Better strategy: Use Ctrl+F to find "Upload" text
-    pyautogui.hotkey('ctrl', 'f')
+    # Target Area: Left side (18%), 1/3rd down the screen (32%)
+    # This usually hits the first result title or description
+    target_x = int(sw * 0.18) 
+    target_y = int(sh * 0.32)
+    
+    # Click position 1 (Title area)
+    pyautogui.moveTo(target_x, target_y)
     time.sleep(0.5)
-    pyautogui.write("Upload video") # Text usually found in the TikTok title
-    time.sleep(1)
-    pyautogui.press('esc') # Close find bar
+    pyautogui.click()
+    
+    # Click position 2 (Description area - just in case)
     time.sleep(0.5)
-    pyautogui.press('enter') # Enter often follows the highlighted link
+    pyautogui.moveTo(target_x, target_y + 60)
+    pyautogui.click()
     
-    # Backup: If Ctrl+F didn't click it, try clicking coordinates of typical first result
-    # (Approx 200px down, 300px right)
-    # pyautogui.click(300, 350) 
-    
-    print("      Navigation attempt complete.")
+    print("      Navigation click attempt complete.")
 
 def run_tiktok_bot():
     print("=" * 60)
     print("TIKTOK POSTER (GOOGLE BYPASS MODE)")
     print("=" * 60)
-    print("⚠️ API LIMIT BYPASS ACTIVE")
-    print("👉 Please ensure the AdsPower browser is ALREADY OPEN manually.")
+    
+    print("[INFO] Google-hop bypass active")
+    print("[INFO] Bot will open/focus AdsPower profile browser automatically.")
     print("=" * 60)
     
     if not HAS_CLIPBOARD:
-        print("⚠️ WARNING: 'pyperclip' not installed. Emojis might fail.")
+        print("[WARN] 'pyperclip' not installed. Emojis might fail.")
 
     for i in range(5, 0, -1):
         print(f"Starting in {i}...")
@@ -94,8 +92,13 @@ def run_tiktok_bot():
     helper = AirtestHelper('tiktok', debug=True)
 
     try:
-        # [Step 1] Focus Window
-        print("\n[1/6] Focusing window (Blind)...")
+        # [Step 1] Open/focus AdsPower profile browser first
+        print("\n[1/6] Opening AdsPower profile browser...")
+        if not config.open_browser(config.TT_PROFILE_ID, url="https://www.google.com"):
+            raise Exception("Failed to open/focus AdsPower browser")
+        helper.human_delay(4, 6)
+
+        # Ensure page area has focus for subsequent keyboard actions
         sw, sh = pyautogui.size()
         pyautogui.click(sw//2, sh//2)
         
@@ -109,7 +112,7 @@ def run_tiktok_bot():
         if not helper.safe_exists('upload_button_home', timeout=5):
             print("⚠️ Google hop might have failed. Trying direct navigation as last resort...")
             pyautogui.hotkey('ctrl', 'l')
-            config.human_type("https://www.tiktok.com/creator-center/upload")
+            config.human_type("https://www.tiktok.com")
             pyautogui.press('enter')
             helper.human_delay(8, 10)
 
@@ -140,13 +143,18 @@ def run_tiktok_bot():
         print(f"\n[5/6] Entering Caption...")
         if helper.safe_touch('caption_editor', timeout=10):
             helper.human_delay(1, 2)
+            # Clear any existing text before pasting
+            pyautogui.hotkey('ctrl', 'a')
+            time.sleep(0.3)
+            pyautogui.press('delete')
+            time.sleep(0.3)
             # Use Paste Text from updated helper
             helper.paste_text(config.TT_CAPTION)
             helper.human_delay(2, 3)
         else:
             print("⚠️ Caption editor not found. Skipping.")
 
-        # [Step 6] Find & Click Post
+        # [Step 6] Find & Click Post (First Time)
         print("\n[6/6] Looking for 'Post' button...")
         
         pyautogui.moveTo(sw * 0.7, sh * 0.5)
@@ -179,30 +187,36 @@ def run_tiktok_bot():
         if not found_post:
             raise Exception("Could not find 'Post' button")
 
-        # [Step 7] Close Confirmation Popup
-        print("\n[+] Closing confirmation popup...")
-        helper.human_delay(3, 5) 
+        # [Step 7] DYNAMIC FLOW HANDLING
+        # We now check for BOTH scenarios: "Post Now" (New) OR "Close Popup" (Old)
+        print("\n[+] Handling post confirmation (Checking for both flows)...")
+        helper.human_delay(4, 6) # Give popup time to appear
         
-        if helper.safe_touch('post_close_button', timeout=3, threshold=0.6):
-             print("      ✅ Closed popup via Image.")
-        else:
-            print("      ⚠️ Image not found. Using ESC fallback...")
-            pyautogui.press('esc')
-            time.sleep(1)
-            pyautogui.click(sw * 0.1, sh * 0.2) 
-
-        # [Step 8] Click Post AGAIN
-        print("\n[+] Clicking 'Post' button again...")
-        helper.human_delay(2, 3)
+        # Scenario A: New Flow ("Post Now" button appears)
+        if helper.safe_exists('post_button_now', timeout=2):
+             print("      ℹ️ Detected 'Post Now' popup (New Flow)")
+             if helper.safe_touch('post_button_now', timeout=3):
+                 print("      ✅ Clicked 'Post Now' button.")
         
-        if helper.safe_touch('post_button', timeout=5):
-            print("      ✅ Clicked Post button a second time.")
+        # Scenario B: Old Flow (Standard confirmation popup)
+        elif helper.safe_exists('post_close_button', timeout=2):
+             print("      ℹ️ Detected standard confirmation popup (Old Flow)")
+             if helper.safe_touch('post_close_button', timeout=3):
+                 print("      ✅ Closed popup.")
+                 
+                 # Old Flow Continuation: Click Post again
+                 print("      🖱️ Clicking 'Post' button again...")
+                 helper.human_delay(2, 3)
+                 
+                 if not helper.safe_touch('post_button', timeout=5):
+                     print("      Button not visible, scrolling down...")
+                     pyautogui.press('pgdn')
+                     time.sleep(1)
+                     helper.safe_touch('post_button', timeout=5)
+                 print("      ✅ Clicked Post button (Round 2).")
+                 
         else:
-            print("      Button not visible, scrolling down...")
-            pyautogui.press('pgdn')
-            time.sleep(1)
-            if helper.safe_touch('post_button', timeout=5):
-                print("      ✅ Clicked Post button.")
+             print("      ⚠️ No recognizable popup detected. Assuming success or manual intervention needed.")
 
         # Verify
         print("\n✓ Verifying publication...")
@@ -220,6 +234,11 @@ def run_tiktok_bot():
         print(f"\n❌ ERROR: {e}")
         helper.error_screenshot('tiktok_error')
         raise
+    finally:
+        print("\nReturning to AdsPower profile page...")
+        config.return_to_profile_home(config.TT_PROFILE_ID)
+        config.close_browser(config.TT_PROFILE_ID)
 
 if __name__ == "__main__":
     run_tiktok_bot()
+  

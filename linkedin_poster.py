@@ -3,8 +3,6 @@ LinkedIn Video Poster - Airtest Version (Fixed Pop-up)
 """
 import sys
 import os
-import time
-import pyautogui
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
 
@@ -71,6 +69,8 @@ def run_linkedin_bot():
         helper.error_screenshot('linkedin_error')
         raise
     finally:
+        print("\nReturning to AdsPower profile page...")
+        config.return_to_profile_home(config.LI_PROFILE_ID)
         config.close_browser(config.LI_PROFILE_ID)
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """
-Twitter/X Poster - Airtest Version (FINAL ROBUST)
-Features: Pop-up Browser + Human Typing + Shortcuts + Paste Support
+Twitter/X Poster - Simplified & Debuggable Version
+Fixes: Import path, adds better error handling, simplifies logic
 """
 
 import sys
@@ -8,7 +8,8 @@ import os
 import time
 import pyautogui
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
+# FIX: Correct import path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
@@ -17,132 +18,223 @@ import config
 # Initialize Airtest
 auto_setup(__file__, devices=["Windows:///"])
 
-def force_navigate_twitter():
+def submit_tweet_when_ready(helper, timeout=45):
     """
-    Forces the browser to focus and navigates to Twitter using human typing.
-    Matches the robust behavior of the TikTok bot.
+    Retry submission until X enables posting.
+    Returns True only after at least one submit attempt and success signal.
     """
-    print("      Force-navigating to Twitter...")
-    
-    # 1. Focus Window (Click Center of Screen)
-    # This is the "Pop Up" magic that was missing!
-    sw, sh = pyautogui.size()
-    pyautogui.click(sw//2, sh//2) 
-    time.sleep(0.5)
-    
-    # 2. Highlight URL Bar
-    pyautogui.hotkey('ctrl', 'l')
-    time.sleep(1.0)
-    
-    # 3. Human Type the URL
-    target_url = "https://x.com/home"
-    try:
-        config.human_type(target_url, mistake_chance=0.05)
-    except AttributeError:
-        # Fallback if config isn't updated
-        pyautogui.write(target_url, interval=0.1)
-    
-    time.sleep(0.5)
-    pyautogui.press('enter')
+    print("   Waiting for Post button to become active...")
+    start = time.time()
+    attempts = 0
+
+    while time.time() - start < timeout:
+        attempts += 1
+
+        # Keep focus in composer before trying submit.
+        if helper.safe_exists('tweet_text_area', timeout=1):
+            helper.safe_touch('tweet_text_area', timeout=1)
+        else:
+            sw, sh = pyautogui.size()
+            pyautogui.click(sw // 2, sh // 2)
+
+        # Keyboard submit avoids false template matches (e.g. video play icon).
+        pyautogui.hotkey('ctrl', 'enter')
+        time.sleep(1.5)
+
+        # Success signal 1: toast appears.
+        if helper.safe_exists('toast_notification', timeout=1):
+            return True
+
+        # Success signal 2: compose appears closed (double-check to avoid one-off miss).
+        if not helper.safe_exists('tweet_text_area', timeout=1):
+            time.sleep(0.8)
+            if not helper.safe_exists('tweet_text_area', timeout=1):
+                return True
+
+        if attempts % 2 == 0:
+            print("   Post still disabled or media still processing, retrying...")
+        time.sleep(1.2)
+
+    return False
+
+def verify_tweet_posted(helper):
+    """
+    Final verification after submit loop.
+    """
+    # Toast is the strongest signal when available.
+    if helper.safe_exists('toast_notification', timeout=5):
+        return True
+
+    # If compose area is gone for consecutive checks, assume posted.
+    if not helper.safe_exists('tweet_text_area', timeout=2):
+        time.sleep(0.8)
+        if not helper.safe_exists('tweet_text_area', timeout=2):
+            return True
+
+    return False
 
 def run_twitter_bot():
     print("=" * 60)
-    print("TWITTER/X POSTER (FINAL ROBUST)")
+    print("TWITTER/X POSTER (SIMPLIFIED VERSION)")
     print("=" * 60)
     
+    # Verify config has required variables
+    required_vars = ['TWITTER_PROFILE_ID', 'TWITTER_CAPTION']
+    for var in required_vars:
+        if not hasattr(config, var):
+            raise Exception(f"Missing required config variable: {var}")
+    
+    print(f"Profile ID: {config.TWITTER_PROFILE_ID}")
+    print(f"Caption: {config.TWITTER_CAPTION[:50]}...")
+    
     helper = AirtestHelper('twitter', debug=True)
+    TWITTER_URL = "https://x.com/home"
 
     try:
-        # [Step 1] Open Browser (No URL passed, we handle it manually)
-        print("\n[1/5] Opening AdsPower...")
-        if not config.open_browser(config.TWITTER_PROFILE_ID, url=None):
+        # [Step 1] Open browser with URL
+        print("\n[1/5] Opening AdsPower & navigating to Twitter...")
+        print(f"   URL: {TWITTER_URL}")
+        
+        # Pass URL to open_browser for automatic navigation
+        if not config.open_browser(config.TWITTER_PROFILE_ID, url=TWITTER_URL):
             raise Exception("Failed to open browser")
         
-        # [Step 2] FORCE FOCUS & NAVIGATE
-        # This brings the window to the front and types the website
-        force_navigate_twitter()
-        
-        print("      Waiting for Twitter to load...")
+        print("   Waiting for Twitter to load...")
         helper.human_delay(8, 12)
         
-        # [Step 3] Open Compose Window
+        # [Step 2] Open composer
         print("\n[2/5] Opening tweet composer...")
         
-        # Check if the text box is already there (e.g. on homepage)
+        # Method 1: Try clicking the compose button
+        if helper.safe_exists('tweet_compose_button', timeout=5):
+            print("   Found compose button, clicking...")
+            helper.safe_touch('tweet_compose_button')
+            helper.human_delay(2, 3)
+        else:
+            # Method 2: Use keyboard shortcut
+            print("   Compose button not found, using 'N' shortcut...")
+            pyautogui.press('n')
+            helper.human_delay(2, 3)
+        
+        # [Step 3] Enter tweet text
+        print(f"\n[3/5] Entering tweet text...")
+        print(f"   Text: {config.TWITTER_CAPTION[:100]}...")
+        
+        # Try to click text area to ensure focus
         if helper.safe_exists('tweet_text_area', timeout=5):
-            print("      Compose area already visible.")
-        else:
-            # If not, try clicking the "Post" button
-            print("      Compose area not found. Looking for 'Post' button...")
-            if helper.safe_touch('tweet_compose_button', timeout=5):
-                helper.human_delay(2, 3)
+            print("   Found text area, clicking to focus...")
+            helper.safe_touch('tweet_text_area')
+            time.sleep(1)
+        
+        # Paste the text (handles emojis and special characters)
+        print("   Pasting text...")
+        helper.paste_text(config.TWITTER_CAPTION)
+        helper.human_delay(2, 3)
+        
+        # [Step 4] Upload media (if provided)
+        if hasattr(config, 'TWITTER_MEDIA_PATH') and config.TWITTER_MEDIA_PATH:
+            print(f"\n[4/5] Uploading media...")
+            print(f"   File: {config.TWITTER_MEDIA_PATH}")
+            
+            # Look for media upload button
+            if helper.safe_exists('file_input', timeout=5):
+                print("   Found media button, uploading...")
+                if helper.upload_file(config.TWITTER_MEDIA_PATH, 'file_input', method="pyautogui"):
+                    print("   Waiting for media to upload...")
+                    helper.human_delay(5, 7)
+                else:
+                    print("   [WARN] Media upload failed, continuing without media...")
             else:
-                # Fallback: Press 'N' (Twitter shortcut for New Tweet)
-                print("      ⚠️ Button not found. Using keyboard shortcut 'N'...")
-                pyautogui.press('n')
-                time.sleep(3)
-        
-        # [Step 4] Upload Media (If exists)
-        if config.TWITTER_MEDIA_PATH:
-            print(f"\n[3/5] Uploading media: {config.TWITTER_MEDIA_PATH}")
-            # Try to click the small image icon
-            if helper.upload_file(config.TWITTER_MEDIA_PATH, 'file_input', method="pyautogui"):
-                print("      Waiting for media preview...")
-                helper.human_delay(5, 7)
-            else:
-                print("      ⚠️ Media upload skipped (Icon not found)")
+                print("   [WARN] Media button not found, skipping media upload...")
         else:
-            print("\n[3/5] No media to upload, skipping...")
+            print("\n[4/5] No media to upload (TWITTER_MEDIA_PATH not set)")
         
-        # [Step 5] Type Tweet (Paste Method)
-        print(f"\n[4/5] Entering tweet text...")
-        # Try to click the text area to focus it
-        if helper.safe_touch('tweet_text_area', timeout=5):
-            helper.paste_text(config.TWITTER_CAPTION)
-            helper.human_delay(2, 4)
+        # [Step 5] Post the tweet
+        print("\n[5/5] Posting tweet...")
+
+        if not submit_tweet_when_ready(helper, timeout=45):
+            raise Exception("Tweet was not submitted (Post remained disabled or processing too long)")
+        
+        # [Step 6] Verify success
+        print("\nVerifying publication...")
+        helper.human_delay(3, 5)
+
+        if verify_tweet_posted(helper):
+            print("\n[OK] SUCCESS: Tweet posted!")
         else:
-            # If we can't find the image match, assume focus is already there (from 'N' key)
-            print("      ⚠️ Text area recognition failed. Pasting blindly...")
-            helper.paste_text(config.TWITTER_CAPTION)
-            helper.human_delay(2, 4)
-        
-        # [Step 6] Click Post
-        print("\n[5/5] Clicking Post...")
-        
-        # Wait a moment for the button to turn blue (active)
-        time.sleep(2)
-        
-        if helper.safe_touch('post_button', timeout=5):
-            print("      Clicked 'Post' button.")
-        else:
-            # Fallback: Ctrl + Enter (Universal shortcut to send)
-            print("      ⚠️ Post button not found. Using shortcut 'Ctrl+Enter'...")
-            pyautogui.hotkey('ctrl', 'enter')
-        
-        # Verify Success
-        print("\n✓ Verifying publication...")
-        result = helper.verify_success(
-            success_templates=['toast_notification'],
-            timeout=15
-        )
-        
-        if result == 'success':
-            print("\n✅ SUCCESS: Tweet published!")
-        else:
-            # If the text area disappears, it usually means it posted
-            if not helper.safe_exists('tweet_text_area', timeout=3):
-                print("\n✅ SUCCESS: Compose window closed (Implicit Success)")
-            else:
-                print("\n⚠️  WARNING: Could not verify publication explicitly.")
+            print("\n[WARN] WARNING: Could not verify publication")
+            print("   Compose window may still be open - please check manually")
+            helper.error_screenshot('twitter_verification_uncertain')
 
     except Exception as e:
-        print(f"\n❌ ERROR: {e}")
+        print(f"\n[ERROR] {e}")
+        print("\nDEBUG INFO:")
+        print(f"   Profile ID: {config.TWITTER_PROFILE_ID}")
+        print(f"   Caption length: {len(config.TWITTER_CAPTION)} chars")
+        print(f"   Media path: {getattr(config, 'TWITTER_MEDIA_PATH', 'Not set')}")
+        
+        # Take error screenshot
         helper.error_screenshot('twitter_error')
+        
+        # Print templates directory status
+        import os
+        templates_dir = os.path.join('templates', 'twitter')
+        if os.path.exists(templates_dir):
+            files = os.listdir(templates_dir)
+            print(f"\n   Templates found: {files}")
+        else:
+            print(f"\n   [WARN] Templates directory not found: {templates_dir}")
+        
         raise
     
     finally:
-        # Don't close if you are testing limits
+        print("\nCleaning up...")
+        print("Returning to AdsPower profile page...")
+        config.return_to_profile_home(config.TWITTER_PROFILE_ID)
         config.close_browser(config.TWITTER_PROFILE_ID)
 
 if __name__ == "__main__":
+    # Pre-flight checks
+    print("\nPRE-FLIGHT CHECKS:")
+    print("=" * 60)
+    
+    # Check if config has required variables
+    checks_passed = True
+    
+    if hasattr(config, 'TWITTER_PROFILE_ID'):
+        print(f"[OK] TWITTER_PROFILE_ID: {config.TWITTER_PROFILE_ID}")
+    else:
+        print("[ERROR] TWITTER_PROFILE_ID not found in config.py")
+        checks_passed = False
+    
+    if hasattr(config, 'TWITTER_CAPTION'):
+        print(f"[OK] TWITTER_CAPTION: {config.TWITTER_CAPTION[:50]}...")
+    else:
+        print("[ERROR] TWITTER_CAPTION not found in config.py")
+        checks_passed = False
+    
+    if hasattr(config, 'TWITTER_MEDIA_PATH'):
+        print(f"TWITTER_MEDIA_PATH: {config.TWITTER_MEDIA_PATH}")
+    else:
+        print("[INFO] TWITTER_MEDIA_PATH not set (text-only tweet)")
+    
+    # Check templates
+    templates_dir = os.path.join('templates', 'twitter')
+    if os.path.exists(templates_dir):
+        files = [f for f in os.listdir(templates_dir) if f.endswith('.png')]
+        print(f"[OK] Templates directory exists ({len(files)} templates)")
+        if files:
+            print(f"   Files: {', '.join(files)}")
+    else:
+        print(f"[WARN] Templates directory not found: {templates_dir}")
+        print("   You may need to capture templates first")
+    
+    print("=" * 60)
+    
+    if not checks_passed:
+        print("\n[ERROR] PRE-FLIGHT CHECKS FAILED!")
+        print("Please fix the issues above before running.")
+        sys.exit(1)
+    
+    print("\n[OK] Pre-flight checks passed! Starting bot...\n")
     run_twitter_bot()

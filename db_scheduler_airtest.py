@@ -1,7 +1,8 @@
 """
-Database Scheduler - Updated for Airtest Bots
+Database Scheduler - UPDATED FOR COMPUTER VISION LAUNCHER
 
-This is a drop-in replacement for db_scheduler.py that uses Airtest-based bots.
+This version works with both API and CV launcher modes.
+Set USE_CV_LAUNCHER = True in config.py to use CV mode.
 """
 
 import time
@@ -12,7 +13,7 @@ import sys
 import os
 import db_config
 
-# Import Airtest bots instead of Playwright bots
+# Import Airtest bots
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'bots_airtest'))
 
 try:
@@ -21,19 +22,21 @@ try:
     import tiktok_poster
     import pinterest_poster
     import twitter_poster
+    import facebook_poster
     import force_reset
 except ImportError as e:
     print(f"ERROR: Missing bot file. {e}")
     print("\nMake sure bots_airtest/ folder exists with all bot files.")
     sys.exit()
 
-# Platform to bot mapping (same as before)
+# Platform to bot mapping
 BOT_MAP = {
     "YouTube Shorts": youtube_poster.run_youtube_bot,
     "LinkedIn Video": linkedin_poster.run_linkedin_bot,
     "TikTok": tiktok_poster.run_tiktok_bot,
     "Pinterest Idea": pinterest_poster.run_pinterest_bot,
-    "Twitter": twitter_poster.run_twitter_bot
+    "Twitter": twitter_poster.run_twitter_bot,
+    "Facebook": facebook_poster.run_facebook_bot
 }
 
 
@@ -85,7 +88,8 @@ def create_schedules_for_job(conn, job_id):
     cur = conn.cursor()
     
     cur.execute("""
-        SELECT sa.id, sa.platform, sa.account_name, pw.min_hour, pw.max_hour
+        SELECT sa.id, sa.platform, sa.account_name, sa.bitbrowser_profile_id, 
+               pw.min_hour, pw.max_hour
         FROM social_accounts sa
         JOIN platform_windows pw ON sa.platform = pw.platform
         WHERE sa.enabled = TRUE AND pw.enabled = TRUE
@@ -100,7 +104,7 @@ def create_schedules_for_job(conn, job_id):
     
     print(f"\n📅 Creating schedules for Job #{job_id} across {len(accounts)} accounts:")
     
-    for account_id, platform, account_name, min_hour, max_hour in accounts:
+    for account_id, platform, account_name, profile_id, min_hour, max_hour in accounts:
         scheduled_time = generate_random_time_today(min_hour, max_hour)
         
         try:
@@ -210,44 +214,76 @@ def check_for_new_jobs(conn):
 
 
 def inject_config_for_platform(platform, job_data, profile_id):
-    """Inject job data and profile ID into config module"""
+    """
+    Inject job data and profile info into config module.
+    
+    UPDATED: Now handles both CV mode (profile names) and API mode (profile IDs)
+    """
     
     import config
+    
+    # Convert profile ID to name if using CV mode
+    if hasattr(config, 'USE_CV_LAUNCHER') and config.USE_CV_LAUNCHER:
+        # Check if we have a name mapping for this ID
+        if hasattr(config, 'PROFILE_NAMES') and profile_id in config.PROFILE_NAMES:
+            profile_identifier = config.PROFILE_NAMES[profile_id]
+            print(f"   🔄 Converted profile ID to name: '{profile_identifier}'")
+        else:
+            # If no mapping, assume profile_id is already a name
+            profile_identifier = profile_id
+            print(f"   ℹ️ Using profile identifier as-is: '{profile_identifier}'")
+    else:
+        # API mode - use ID directly
+        profile_identifier = profile_id
     
     if platform == "YouTube Shorts":
         config.YT_TITLE = job_data['title']
         config.YT_DESC = job_data['desc']
         config.YT_VIDEO_PATH = job_data['path']
-        config.YT_PROFILE_ID = profile_id
+        config.YT_PROFILE_ID = profile_identifier
     
     elif platform == "LinkedIn Video":
         config.LI_CAPTION = job_data['title']
         config.LI_MEDIA_PATH = job_data['path']
-        config.LI_PROFILE_ID = profile_id
+        config.LI_PROFILE_ID = profile_identifier
     
     elif platform == "TikTok":
         config.TT_CAPTION = job_data['title']
         config.TT_MEDIA_PATH = job_data['path']
-        config.TT_PROFILE_ID = profile_id
+        config.TT_PROFILE_ID = profile_identifier
     
     elif platform == "Pinterest Idea":
         config.PIN_TITLE = job_data['title']
         config.PIN_DESCRIPTION = job_data['desc']
         config.PIN_MEDIA_PATH = job_data['path']
-        config.PIN_PROFILE_ID = profile_id
+        config.PIN_PROFILE_ID = profile_identifier
         config.PIN_BOARD = getattr(config, 'PIN_BOARD', 'Cats')
     
     elif platform == "Twitter":
         config.TWITTER_CAPTION = job_data['title']
         config.TWITTER_MEDIA_PATH = job_data['path']
-        config.TWITTER_PROFILE_ID = profile_id
+        config.TWITTER_PROFILE_ID = profile_identifier
+    
+    elif platform == "Facebook":
+        config.FB_CAPTION    = job_data['title']
+        config.FB_MEDIA_PATH = job_data['path']
+        config.FB_PROFILE_ID = profile_identifier
 
 
 def main():
     print("=" * 60)
-    print("🤖 MULTI-ACCOUNT SOCIAL MEDIA SCHEDULER (AIRTEST)")
+    print("🤖 MULTI-ACCOUNT SOCIAL MEDIA SCHEDULER")
     print("=" * 60)
-    print("Features:")
+    
+    # Import config to check mode
+    import config
+    
+    if hasattr(config, 'USE_CV_LAUNCHER') and config.USE_CV_LAUNCHER:
+        print("🎯 Mode: COMPUTER VISION (No API verification)")
+    else:
+        print("🔌 Mode: API (Requires verification)")
+    
+    print("\nFeatures:")
     print("  ✅ Image-based automation (Airtest)")
     print("  ✅ Multiple accounts per platform")
     print("  ✅ Random posting times per account")
@@ -292,10 +328,10 @@ def main():
         
         bot_func = BOT_MAP[platform]
         
-        # Inject config with the specific profile ID
+        # Inject config with the specific profile ID/name
         inject_config_for_platform(platform, post, post['profile_id'])
         
-        # Try force reset
+        # Try force reset (optional)
         try:
             force_reset.force_reset(post['profile_id'])
         except:
@@ -305,6 +341,20 @@ def main():
         wait_time = random.randint(10, 30)
         print(f"   ⏳ Waiting {wait_time}s before posting...")
         time.sleep(wait_time)
+        
+        # --- OPTIONAL: PRE-LAUNCH BROWSER ---
+        if getattr(config, "PREOPEN_BROWSER_IN_SCHEDULER", False):
+            print(f"   🚀 Pre-launching browser for profile: {post['profile_id']}")
+            # config.open_browser handles converting ID to name if in CV mode
+            if not config.open_browser(post['profile_id']):
+                print("   ❌ Failed to open browser! Skipping job.")
+                # Update DB to failed so it doesn't get stuck in a loop
+                update_post_status(conn, post['schedule_id'], False, "Failed to open browser")
+                conn.close()
+                continue
+        else:
+            print("   ℹ️ Skipping scheduler browser launch (bot handles it).")
+        # -----------------------------------
         
         # Execute bot
         success = False
