@@ -14,7 +14,8 @@ def add_account_interactive():
         '2': 'Twitter',
         '3': 'LinkedIn Video',
         '4': 'TikTok',
-        '5': 'Pinterest Idea'
+        '5': 'Pinterest Idea',
+        '6': 'Facebook'
     }
     
     print("\nSelect platform:")
@@ -36,7 +37,7 @@ def add_account_interactive():
         print("❌ Account name cannot be empty!")
         return
     
-    profile_id = input("\nEnter BitBrowser Profile ID: ").strip()
+    profile_id = input("\nEnter Adspower Profile ID: ").strip()
     
     if not profile_id:
         print("❌ Profile ID cannot be empty!")
@@ -69,10 +70,10 @@ def add_account_interactive():
         cur = conn.cursor()
         
         cur.execute("""
-            INSERT INTO social_accounts (platform, account_name, bitbrowser_profile_id, enabled)
+            INSERT INTO social_accounts (platform, account_name, adspower_profile_id, enabled)
             VALUES (%s, %s, %s, TRUE)
             ON CONFLICT (platform, account_name) 
-            DO UPDATE SET bitbrowser_profile_id = EXCLUDED.bitbrowser_profile_id
+            DO UPDATE SET adspower_profile_id = EXCLUDED.adspower_profile_id
             RETURNING id
         """, (platform, account_name, profile_id))
         
@@ -102,7 +103,7 @@ def list_accounts():
         cur = conn.cursor()
         
         cur.execute("""
-            SELECT id, platform, account_name, bitbrowser_profile_id, enabled
+            SELECT id, platform, account_name, adspower_profile_id, enabled
             FROM social_accounts
             ORDER BY platform, account_name
         """)

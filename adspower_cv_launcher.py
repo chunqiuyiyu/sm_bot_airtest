@@ -192,36 +192,6 @@ class AdsPowerLauncher:
         print("      ⚠️ Matching window found, but focus failed")
         return False
     
-    def is_profile_already_open(self, profile_name):
-        """
-        NEW: Check if profile is already open by looking for the Close button.
-        Returns True if the profile appears to be open.
-        """
-        print(f"ðŸ” [Check] Verifying if '{profile_name}' is already open...")
-        
-        # First, make sure AdsPower window is focused
-        self.focus_adspower_window()
-        time.sleep(1)
-        
-        # Search for the profile to see its current state
-        self.check_and_reset_search()
-        if not self.search_profile(profile_name):
-            print("   âš ï¸ Could not search for profile")
-            return False
-        
-        # Look for the "Close" button (red button that appears when profile is open)
-        # We'll check for this template
-        if self.template_exists('close_button', timeout=3, threshold=0.7):
-            print("   âœ… Profile is ALREADY OPEN (Close button detected)")
-            return True
-        
-        # Alternative: Look for "Open" button - if it exists, profile is NOT open
-        if self.template_exists('open_button', timeout=2, threshold=0.7):
-            print("   â„¹ï¸ Profile is NOT open (Open button detected)")
-            return False
-        
-        print("   [WARN] Could not determine profile state. Treating as possibly OPEN.")
-        return True
     
     def focus_adspower_window(self):
         """Step 1: Find AdsPower icon on taskbar and click it"""
@@ -312,47 +282,6 @@ class AdsPowerLauncher:
         time.sleep(1)
         return True
 
-    def switch_to_running_profile_window(self, profile_name, max_cycles=8):
-        """
-        Fallback: cycle Alt+Tab to surface an already-running profile window
-        when direct title-based focus is not available.
-        """
-        print("   [INFO] Trying Alt+Tab fallback to surface running profile window...")
-
-        get_active_window = getattr(pyautogui, "getActiveWindow", None)
-        has_active_window_api = callable(get_active_window)
-
-        for _ in range(max_cycles):
-            pyautogui.hotkey("alt", "tab")
-            time.sleep(0.8)
-
-            active_title = ""
-            if has_active_window_api:
-                try:
-                    active = get_active_window()
-                    active_title = (getattr(active, "title", "") or "").strip()
-                except Exception:
-                    active_title = ""
-
-            if active_title and self._window_title_matches_profile(active_title, profile_name):
-                print(f"   [OK] Focused running profile via Alt+Tab: {active_title}")
-                return True
-
-            # If we still see AdsPower manager UI, keep cycling.
-            if (
-                self.template_exists("search_box", threshold=0.8, timeout=0.5)
-                or self.template_exists("open_button", threshold=0.8, timeout=0.5)
-                or self.template_exists("reset_button", threshold=0.8, timeout=0.5)
-            ):
-                continue
-
-            # If active window title is unavailable, accept first non-AdsPower switch.
-            if not has_active_window_api or not active_title:
-                print("   [OK] Switched away from AdsPower window via Alt+Tab.")
-                return True
-
-        print("   [WARN] Could not focus running profile via Alt+Tab.")
-        return False
 
     def open_profile_by_name(self, profile_name, navigate_to_url=None):
         """

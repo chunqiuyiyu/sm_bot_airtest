@@ -59,12 +59,12 @@ CREATE TABLE IF NOT EXISTS platform_schedules (
 -- DEFAULT POSTING WINDOWS (edit hours to your liking)
 -- =====================================================
 INSERT INTO platform_windows (platform, min_hour, max_hour, enabled) VALUES
-    ('YouTube Shorts',  9,  21, TRUE),
-    ('Twitter',         9,  21, TRUE),
+    ('YouTube Shorts',  9,  17, TRUE),
+    ('Twitter',         9,  17, TRUE),
     ('LinkedIn Video',  9,  17, TRUE),
-    ('TikTok',          9,  21, TRUE),
-    ('Pinterest Idea',  9,  21, TRUE),
-    ('Facebook',        9,  21, TRUE)
+    ('TikTok',          9,  17, TRUE),
+    ('Pinterest Idea',  9,  17, TRUE),
+    ('Facebook',        9,  17, TRUE)
 ON CONFLICT (platform) DO NOTHING;
 
 -- =====================================================

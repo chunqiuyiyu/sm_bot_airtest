@@ -6,6 +6,7 @@ import sys
 import os
 import time
 import pyautogui
+import google_hop
 
 # Try to import clipboard tool
 try:
@@ -15,63 +16,13 @@ except ImportError:
     HAS_CLIPBOARD = False
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
-
+import config
+import browser_manager
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
-import config
 
 # Initialize Airtest
 auto_setup(__file__, devices=["Windows:///"])
-
-def navigate_via_google_search():
-    """
-    Bypass 'Access Denied' by going to Google -> Search TikTok -> Click Result.
-    This adds a 'Referrer' header which makes the bot look trusted.
-    """
-    print("      Performing 'Google Hop' to bypass security...")
-    
-    sw, sh = pyautogui.size()
-    
-    # 1. Go to Google
-    pyautogui.hotkey('ctrl', 'l')
-    time.sleep(1)
-    config.human_type("google.com")
-    pyautogui.press('enter')
-    
-    print("      Waiting for Google...")
-    time.sleep(3)
-    
-    # 2. Search for TikTok Upload
-    # Google auto-focuses the search box, but we click to be safe
-    pyautogui.click(sw//2, sh//2) 
-    time.sleep(0.5)
-    
-    print("      Searching for TikTok...")
-    config.human_type("tiktok upload")
-    time.sleep(0.5)
-    pyautogui.press('enter')
-    time.sleep(3) # Wait for results to load
-    
-    # 3. Click the first result using Coordinates (Blind Click)
-    # The 'Ctrl+F' method is flaky. Clicking the screen is more reliable.
-    print("      Clicking first result (Coordinate Method)...")
-    
-    # Target Area: Left side (18%), 1/3rd down the screen (32%)
-    # This usually hits the first result title or description
-    target_x = int(sw * 0.18) 
-    target_y = int(sh * 0.32)
-    
-    # Click position 1 (Title area)
-    pyautogui.moveTo(target_x, target_y)
-    time.sleep(0.5)
-    pyautogui.click()
-    
-    # Click position 2 (Description area - just in case)
-    time.sleep(0.5)
-    pyautogui.moveTo(target_x, target_y + 60)
-    pyautogui.click()
-    
-    print("      Navigation click attempt complete.")
 
 def run_tiktok_bot():
     print("=" * 60)
@@ -91,19 +42,25 @@ def run_tiktok_bot():
     
     helper = AirtestHelper('tiktok', debug=True)
 
+    
     try:
         # [Step 1] Open/focus AdsPower profile browser first
         print("\n[1/6] Opening AdsPower profile browser...")
-        if not config.open_browser(config.TT_PROFILE_ID, url="https://www.google.com"):
+        if not browser_manager.open_browser(config.TT_PROFILE_ID, url="https://www.google.com"):
             raise Exception("Failed to open/focus AdsPower browser")
         helper.human_delay(4, 6)
 
-        # Ensure page area has focus for subsequent keyboard actions
         sw, sh = pyautogui.size()
-        pyautogui.click(sw//2, sh//2)
+        pyautogui.click(sw // 2, sh // 2)
+        time.sleep(0.5)
+
+        if helper.safe_touch('google_searchbar', timeout=10):
+            print("      Clicked searchbar")
+            helper.human_delay(5, 8)
         
         # [Step 2] Navigate via Google (Bypass Block)
-        navigate_via_google_search()
+        # Use the new shared function, pass the helper, search term, and template name
+        google_hop.perform_google_hop(helper, "tiktok", "tiktok_result")
         
         print("      Waiting for TikTok to load...")
         helper.human_delay(8, 12)
@@ -236,8 +193,8 @@ def run_tiktok_bot():
         raise
     finally:
         print("\nReturning to AdsPower profile page...")
-        config.return_to_profile_home(config.TT_PROFILE_ID)
-        config.close_browser(config.TT_PROFILE_ID)
+        browser_manager.return_to_profile_home(config.TT_PROFILE_ID)
+        browser_manager.close_browser(config.TT_PROFILE_ID)
 
 if __name__ == "__main__":
     run_tiktok_bot()

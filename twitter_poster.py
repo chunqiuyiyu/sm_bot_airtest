@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
 import config
+import browser_manager
 
 # Initialize Airtest
 auto_setup(__file__, devices=["Windows:///"])
@@ -78,15 +79,6 @@ def run_twitter_bot():
     print("TWITTER/X POSTER (SIMPLIFIED VERSION)")
     print("=" * 60)
     
-    # Verify config has required variables
-    required_vars = ['TWITTER_PROFILE_ID', 'TWITTER_CAPTION']
-    for var in required_vars:
-        if not hasattr(config, var):
-            raise Exception(f"Missing required config variable: {var}")
-    
-    print(f"Profile ID: {config.TWITTER_PROFILE_ID}")
-    print(f"Caption: {config.TWITTER_CAPTION[:50]}...")
-    
     helper = AirtestHelper('twitter', debug=True)
     TWITTER_URL = "https://x.com/home"
 
@@ -96,7 +88,7 @@ def run_twitter_bot():
         print(f"   URL: {TWITTER_URL}")
         
         # Pass URL to open_browser for automatic navigation
-        if not config.open_browser(config.TWITTER_PROFILE_ID, url=TWITTER_URL):
+        if not browser_manager.open_browser(config.TWITTER_PROFILE_ID, url=TWITTER_URL):
             raise Exception("Failed to open browser")
         
         print("   Waiting for Twitter to load...")
@@ -167,74 +159,17 @@ def run_twitter_bot():
             helper.error_screenshot('twitter_verification_uncertain')
 
     except Exception as e:
-        print(f"\n[ERROR] {e}")
-        print("\nDEBUG INFO:")
-        print(f"   Profile ID: {config.TWITTER_PROFILE_ID}")
-        print(f"   Caption length: {len(config.TWITTER_CAPTION)} chars")
-        print(f"   Media path: {getattr(config, 'TWITTER_MEDIA_PATH', 'Not set')}")
-        
-        # Take error screenshot
-        helper.error_screenshot('twitter_error')
-        
-        # Print templates directory status
-        import os
-        templates_dir = os.path.join('templates', 'twitter')
-        if os.path.exists(templates_dir):
-            files = os.listdir(templates_dir)
-            print(f"\n   Templates found: {files}")
-        else:
-            print(f"\n   [WARN] Templates directory not found: {templates_dir}")
-        
+        print(f"\n❌ ERROR: {e}")
+        helper.error_screenshot("twitter_error")
         raise
-    
+
     finally:
-        print("\nCleaning up...")
-        print("Returning to AdsPower profile page...")
-        config.return_to_profile_home(config.TWITTER_PROFILE_ID)
-        config.close_browser(config.TWITTER_PROFILE_ID)
+        browser_manager.return_to_profile_home(config.TWITTER_PROFILE_ID)
+        browser_manager.close_browser(config.TWITTER_PROFILE_ID)
+
 
 if __name__ == "__main__":
-    # Pre-flight checks
-    print("\nPRE-FLIGHT CHECKS:")
-    print("=" * 60)
-    
-    # Check if config has required variables
-    checks_passed = True
-    
-    if hasattr(config, 'TWITTER_PROFILE_ID'):
-        print(f"[OK] TWITTER_PROFILE_ID: {config.TWITTER_PROFILE_ID}")
-    else:
-        print("[ERROR] TWITTER_PROFILE_ID not found in config.py")
-        checks_passed = False
-    
-    if hasattr(config, 'TWITTER_CAPTION'):
-        print(f"[OK] TWITTER_CAPTION: {config.TWITTER_CAPTION[:50]}...")
-    else:
-        print("[ERROR] TWITTER_CAPTION not found in config.py")
-        checks_passed = False
-    
-    if hasattr(config, 'TWITTER_MEDIA_PATH'):
-        print(f"TWITTER_MEDIA_PATH: {config.TWITTER_MEDIA_PATH}")
-    else:
-        print("[INFO] TWITTER_MEDIA_PATH not set (text-only tweet)")
-    
-    # Check templates
-    templates_dir = os.path.join('templates', 'twitter')
-    if os.path.exists(templates_dir):
-        files = [f for f in os.listdir(templates_dir) if f.endswith('.png')]
-        print(f"[OK] Templates directory exists ({len(files)} templates)")
-        if files:
-            print(f"   Files: {', '.join(files)}")
-    else:
-        print(f"[WARN] Templates directory not found: {templates_dir}")
-        print("   You may need to capture templates first")
-    
-    print("=" * 60)
-    
-    if not checks_passed:
-        print("\n[ERROR] PRE-FLIGHT CHECKS FAILED!")
-        print("Please fix the issues above before running.")
-        sys.exit(1)
-    
-    print("\n[OK] Pre-flight checks passed! Starting bot...\n")
     run_twitter_bot()
+
+
+    

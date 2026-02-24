@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
 import config
+import browser_manager
 
 auto_setup(__file__, devices=["Windows:///"])
 
@@ -25,7 +26,7 @@ def run_pinterest_bot():
     try:
         # [Step 1] Open & Pop-up
         print("\n[1/6] Opening AdsPower & Navigating to Pinterest...")
-        if not config.open_browser(config.PIN_PROFILE_ID, url=PINTEREST_URL):
+        if not browser_manager.open_browser(config.PIN_PROFILE_ID, url=PINTEREST_URL):
             raise Exception("Failed to open browser")
         
         helper.human_delay(8, 12)
@@ -89,31 +90,7 @@ def run_pinterest_bot():
             helper.paste_text(config.PIN_DESCRIPTION)
             helper.human_delay(1, 2)
         
-         # Step 5: Select board
-        print(f"\n[5/6] Selecting board: '{config.PIN_BOARD}'")
-        if helper.safe_touch('board_dropdown', timeout=10):
-            helper.human_delay(1.5, 2.5)
-            
-            # After clicking dropdown, Pinterest focuses a search field automatically.
-            # Try clicking the search field template first; if not found, just type directly.
-            helper.safe_touch('board_search_field', timeout=3)  # optional, non-blocking
-            time.sleep(0.5)
-
-            # Ensure focus by clicking the center of where the search box appears,
-            # then paste the board name
-            import pyperclip
-            pyperclip.copy(config.PIN_BOARD)
-            time.sleep(0.3)
-            pyautogui.hotkey('ctrl', 'v')
-            helper.human_delay(2, 3)
-
-            # Wait for board option to appear and press Enter (or click first result)
-            if not helper.safe_touch('board_option', timeout=5):
-                pyautogui.press('enter')
-        else:
-            print("   [WARN] Board dropdown not found, skipping board selection")
-
-        # Step 6: Publish
+        # Step 5: Publish
         print("\n[6/6] Publishing pin...")
         if not helper.safe_touch('publish_button', timeout=10):
             raise Exception("Publish button not found")
@@ -141,8 +118,8 @@ def run_pinterest_bot():
         raise
     finally:
         print("\nReturning to AdsPower profile page...")
-        config.return_to_profile_home(config.PIN_PROFILE_ID)
-        config.close_browser(config.PIN_PROFILE_ID)
+        browser_manager.return_to_profile_home(config.PIN_PROFILE_ID)
+        browser_manager.close_browser(config.PIN_PROFILE_ID)
 
 if __name__ == "__main__":
     run_pinterest_bot()

@@ -3,6 +3,7 @@ import sys
 import os
 import time
 import pyautogui
+import google_hop
 
 # Try to import clipboard tool
 try:
@@ -16,57 +17,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
 import config
+import browser_manager
 
 # Initialize Airtest
 auto_setup(__file__, devices=["Windows:///"])
-
-
-def navigate_via_google_search():
-    """
-    Bypass potential 'Access Denied' / bot-detection by going:
-      Google -> Search "facebook" -> Click first result
-    This adds a Referer header which makes the session look organic.
-    """
-    print("      Performing 'Google Hop' to bypass security...")
-
-    sw, sh = pyautogui.size()
-
-    # 1. Navigate to Google
-    pyautogui.hotkey('ctrl', 'l')
-    time.sleep(1)
-    config.human_type("google.com")
-    pyautogui.press('enter')
-
-    print("      Waiting for Google to load...")
-    time.sleep(3)
-
-    # 2. Click center to ensure focus, then search
-    pyautogui.click(sw // 2, sh // 2)
-    time.sleep(0.5)
-
-    print("      Searching for Facebook...")
-    config.human_type("facebook")
-    time.sleep(0.5)
-    pyautogui.press('enter')
-    time.sleep(3)  # Wait for search results
-
-    # 3. Click first result (coordinate-based, most reliable)
-    print("      Clicking first result (Coordinate Method)...")
-
-    # Left side ~18% of screen width, ~32% down — typically hits first result title
-    target_x = int(sw * 0.18)
-    target_y = int(sh * 0.32)
-
-    pyautogui.moveTo(target_x, target_y)
-    time.sleep(0.5)
-    pyautogui.click()
-
-    # Second attempt slightly lower in case first missed
-    time.sleep(0.5)
-    pyautogui.moveTo(target_x, target_y + 60)
-    pyautogui.click()
-
-    print("      Navigation click attempt complete.")
 
 
 def run_facebook_bot():
@@ -90,26 +44,29 @@ def run_facebook_bot():
     try:
         # ── [Step 1] Open AdsPower profile, land on Google ──────────────────
         print("\n[1/6] Opening AdsPower profile browser (starting at Google)...")
-        if not config.open_browser(config.FB_PROFILE_ID, url="https://www.google.com"):
+        if not browser_manager.open_browser(config.FB_PROFILE_ID, url="https://www.google.com"):
             raise Exception("Failed to open/focus AdsPower browser")
         helper.human_delay(4, 6)
 
-        # Ensure the browser content area has focus
         sw, sh = pyautogui.size()
         pyautogui.click(sw // 2, sh // 2)
         time.sleep(0.5)
 
+        if helper.safe_touch('google_searchbar', timeout=10):
+            print("      Clicked searchbar")
+            helper.human_delay(5, 8)
+
         # ── [Step 2] Google Hop → Facebook ──────────────────────────────────
-        navigate_via_google_search()
+        # Use the new shared function here
+        google_hop.perform_google_hop(helper, "facebook", "facebook_result")
 
         print("      Waiting for Facebook to load...")
         helper.human_delay(8, 12)
 
-        # Fallback: direct navigation if Google hop didn't land on Facebook
+        # Check if we made it. If not, try direct backup
         if not helper.safe_exists('whats_on_your_mind', timeout=5):
-            print("[WARN] Google hop may have failed. Trying direct navigation...")
+            print("⚠️ Google hop might have failed. Trying direct navigation as last resort...")
             pyautogui.hotkey('ctrl', 'l')
-            time.sleep(0.8)
             config.human_type("https://www.facebook.com")
             pyautogui.press('enter')
             helper.human_delay(8, 10)
@@ -213,9 +170,9 @@ def run_facebook_bot():
 
     finally:
         print("\nReturning to AdsPower profile page...")
-        config.return_to_profile_home(config.FB_PROFILE_ID)
+        browser_manager.return_to_profile_home(config.FB_PROFILE_ID)
         print("\nClosing browser...")
-        config.close_browser(config.FB_PROFILE_ID)
+        browser_manager.close_browser(config.FB_PROFILE_ID)
 
 if __name__ == "__main__":
     run_facebook_bot()

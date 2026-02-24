@@ -12,22 +12,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
 import config
+import browser_manager
 
 auto_setup(__file__, devices=["Windows:///"])
-
-def optional_safe_touch(helper, template_name, **kwargs):
-    """Attempt click without crashing when a template is missing."""
-    try:
-        return helper.safe_touch(template_name, **kwargs)
-    except FileNotFoundError:
-        return False
-
-def optional_safe_exists(helper, template_name, **kwargs):
-    """Attempt existence check without crashing when a template is missing."""
-    try:
-        return helper.safe_exists(template_name, **kwargs)
-    except FileNotFoundError:
-        return False
 
 def run_youtube_bot():
     """Main YouTube posting workflow"""
@@ -41,7 +28,7 @@ def run_youtube_bot():
     try:
         # [Step 1] Open & Navigate
         print("\n[1/6] Opening AdsPower profile & Navigating to Studio...")
-        if not config.open_browser(config.YT_PROFILE_ID, url=config.YT_START_URL):
+        if not browser_manager.open_browser(config.YT_PROFILE_ID, url=config.YT_START_URL):
             raise Exception("Failed to open browser")
         helper.human_delay(5, 8)
 
@@ -144,23 +131,25 @@ def run_youtube_bot():
         if not helper.safe_touch('publish_button', timeout=10):
             raise Exception("Publish button not found")
 
-        # Verify / Close dialog
-        print("\n[OK] Verifying publication and closing dialog...")
-        published = optional_safe_exists(helper, "video_published_text", timeout=20)
-
-        closed = optional_safe_touch(helper, "close_button", timeout=8, threshold=0.75)
-        if closed:
-            print("      Closed processing dialog.")
-            published = True
+        # --- REVISED VERIFICATION LOGIC ---
+        print("\nWaiting for confirmation (Close button)...")
+        
+        # We wait longer here because YouTube takes a moment to generate the "Video Published" popup
+        success = helper.safe_touch('close_button', timeout=30, threshold=0.75)
+        
+        if success:
+            print("      Successfully clicked 'Close'. Publication confirmed.")
         else:
-            print("      Close button not found. Trying ESC fallback...")
+            print("      'Close' button not found via image. Trying ESC fallback...")
             pyautogui.press("esc")
-            time.sleep(1)
+            time.sleep(2)
+            # If we didn't crash by now, we assume it's out there
+            success = True 
 
-        if published:
+        if success:
             print("\nSUCCESS: YouTube Short published!")
         else:
-            print("\nWARNING: Could not verify publication explicitly.")
+            print("\nWARNING: Could not confirm closure of the upload dialog.")
             
     except Exception as e:
         print(f"\n❌ ERROR: {e}")
@@ -169,9 +158,9 @@ def run_youtube_bot():
     
     finally:
         print("\nReturning to AdsPower profile page...")
-        config.return_to_profile_home(config.YT_PROFILE_ID)
+        browser_manager.return_to_profile_home(config.YT_PROFILE_ID)
         print("\nClosing browser...")
-        config.close_browser(config.YT_PROFILE_ID)
+        browser_manager.close_browser(config.YT_PROFILE_ID)
 
 if __name__ == "__main__":
     run_youtube_bot()

@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'utils'))
 from airtest.core.api import *
 from airtest_helpers import AirtestHelper
 import config
+import browser_manager
 
 auto_setup(__file__, devices=["Windows:///"])
 
@@ -24,7 +25,7 @@ def run_linkedin_bot():
         # [Step 1] Open & Pop-up (Crucial Fix)
         print("\n[1/6] Opening AdsPower & Navigating to LinkedIn...")
         # Passing url=LINKEDIN_URL forces the browser to focus and pop up
-        if not config.open_browser(config.LI_PROFILE_ID, url=LINKEDIN_URL):
+        if not browser_manager.open_browser(config.LI_PROFILE_ID, url=LINKEDIN_URL):
             raise Exception("Failed to open browser")
         
         helper.human_delay(8, 12)
@@ -70,8 +71,8 @@ def run_linkedin_bot():
         raise
     finally:
         print("\nReturning to AdsPower profile page...")
-        config.return_to_profile_home(config.LI_PROFILE_ID)
-        config.close_browser(config.LI_PROFILE_ID)
+        browser_manager.return_to_profile_home(config.LI_PROFILE_ID)
+        browser_manager.close_browser(config.LI_PROFILE_ID)
 
 if __name__ == "__main__":
     run_linkedin_bot()
