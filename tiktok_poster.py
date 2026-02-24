@@ -69,7 +69,7 @@ def run_tiktok_bot():
         if not helper.safe_exists('upload_button_home', timeout=5):
             print("⚠️ Google hop might have failed. Trying direct navigation as last resort...")
             pyautogui.hotkey('ctrl', 'l')
-            config.human_type("https://www.tiktok.com")
+            browser_manager.human_type("https://www.tiktok.com")
             pyautogui.press('enter')
             helper.human_delay(8, 10)
 

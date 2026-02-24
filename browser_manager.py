@@ -140,9 +140,40 @@ def open_browser(profile_name_or_id, url=None, use_api=None):
         profile_name = config.PROFILE_NAMES.get(profile_name_or_id, profile_name_or_id)
         return open_browser_cv(profile_name, url)
 
-def close_browser(profile_id):
-    print(f"[INFO] Keeping {profile_id} open to save API limit.")
-
+def close_browser(profile_name_or_id):
+    """
+    Instead of actually closing the browser (to save API limits), 
+    we keep it open but minimize it to clear up the desktop.
+    """
+    print(f"\n[INFO] Keeping {profile_name_or_id} open to save API limit, but minimizing it.")
+    
+    # Resolve the profile name so we know what window title to look for
+    profile_name = config.PROFILE_NAMES.get(profile_name_or_id, profile_name_or_id)
+    
+    try:
+        # Check if PyAutoGUI has the window management features available
+        get_all_windows = getattr(pyautogui, "getAllWindows", None)
+        
+        if callable(get_all_windows):
+            windows = get_all_windows()
+            for window in windows:
+                title = (getattr(window, "title", "") or "").strip().lower()
+                
+                # If the window title matches our profile and it's not already minimized
+                if profile_name.lower() in title and not getattr(window, "isMinimized", False):
+                    window.minimize()
+                    print(f"   🔽 Successfully minimized window: '{getattr(window, 'title', '')}'")
+                    return
+                    
+    except Exception as e:
+        print(f"   ⚠️ Could not minimize window via API: {e}")
+        
+    # Fallback: If window matching fails, use the Windows keyboard shortcut 
+    # to minimize whatever the currently active window is
+    print("   🔽 Using Windows keyboard shortcut to minimize active window...")
+    pyautogui.hotkey('win', 'down')
+    time.sleep(0.5)
+    pyautogui.hotkey('win', 'down')  # Pressed twice in case the window was maximized
 def reset_browser_tracking():
     global _OPEN_PROFILES
     _OPEN_PROFILES.clear()

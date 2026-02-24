@@ -67,7 +67,7 @@ def run_facebook_bot():
         if not helper.safe_exists('whats_on_your_mind', timeout=5):
             print("⚠️ Google hop might have failed. Trying direct navigation as last resort...")
             pyautogui.hotkey('ctrl', 'l')
-            config.human_type("https://www.facebook.com")
+            browser_manager.human_type("https://www.facebook.com")
             pyautogui.press('enter')
             helper.human_delay(8, 10)
 

@@ -133,25 +133,32 @@ class AirtestHelper:
         snapshot(filename=filename)
         return filename
     
-    # add to airtest_sm_bot/airtest_helpers.py
-    def human_type(text, mistake_chance=0.15):
-        """Simulate human typing with randomized delays and occasional backspaces."""
-        if not HAS_CLIPBOARD:
-            return
-        keyboard_chars = "abcdefghijklmnopqrstuvwxyz"
-        for i, char in enumerate(text):
-            if random.random() < 0.05:
-                time.sleep(random.uniform(0.5, 1.2))
-            if random.random() < mistake_chance and char.isalpha():
-                wrong_char = random.choice(keyboard_chars)
-                pyautogui.write(wrong_char)
-                time.sleep(random.uniform(0.1, 0.4))
-                pyautogui.press('backspace')
-                time.sleep(random.uniform(0.1, 0.3))
-            pyautogui.write(char)
-            if char in ".:/@":
-                time.sleep(random.uniform(0.2, 0.5))
-            elif i > 0 and text[i-1] == char:
-                time.sleep(random.uniform(0.05, 0.1))
-            else:
-                time.sleep(random.uniform(0.04, 0.18))
+def human_type(text, mistake_chance=0.15):
+    """Simulate human typing with randomized delays and occasional backspaces."""
+    # Move imports to the top of the function to avoid local variable errors!
+    import pyautogui
+    import random
+    import time
+    
+    if not HAS_CLIPBOARD:
+        # Fallback if clipboard isn't available
+        pyautogui.write(text, interval=0.1)
+        return
+        
+    keyboard_chars = "abcdefghijklmnopqrstuvwxyz"
+    for i, char in enumerate(text):
+        if random.random() < 0.05:
+            time.sleep(random.uniform(0.5, 1.2))
+        if random.random() < mistake_chance and char.isalpha():
+            wrong_char = random.choice(keyboard_chars)
+            pyautogui.write(wrong_char)
+            time.sleep(random.uniform(0.1, 0.4))
+            pyautogui.press('backspace')
+            time.sleep(random.uniform(0.1, 0.3))
+        pyautogui.write(char)
+        if char in ".:/@":
+            time.sleep(random.uniform(0.2, 0.5))
+        elif i > 0 and text[i-1] == char:
+            time.sleep(random.uniform(0.05, 0.1))
+        else:
+            time.sleep(random.uniform(0.04, 0.18))

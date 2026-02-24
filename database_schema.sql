@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS social_accounts (
     id                      SERIAL PRIMARY KEY,
     platform                VARCHAR(50) NOT NULL,
     account_name            VARCHAR(100) NOT NULL,
-    bitbrowser_profile_id   VARCHAR(100) NOT NULL,
+    adspower_profile_id   VARCHAR(100) NOT NULL,
     enabled                 BOOLEAN NOT NULL DEFAULT TRUE,
     created_at              TIMESTAMP DEFAULT NOW(),
     UNIQUE (platform, account_name)

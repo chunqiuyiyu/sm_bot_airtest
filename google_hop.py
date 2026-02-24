@@ -1,7 +1,7 @@
 
 import time
 import pyautogui
-import config
+import browser_manager
 
 def perform_google_hop(helper, search_term, result_template):
     """
@@ -13,7 +13,7 @@ def perform_google_hop(helper, search_term, result_template):
     
     # 1. Immediately type the search term (Google auto-focuses the search box)
     print(f"      Searching for '{search_term}'...")
-    config.human_type(search_term)
+    browser_manager.human_type(search_term)
     time.sleep(0.5)
     pyautogui.press('enter')
     

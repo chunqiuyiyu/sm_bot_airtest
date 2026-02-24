@@ -1,5 +1,6 @@
 import requests
 import time
+import browser_manager
 import config
 
 def force_reset(profile_id=None):
@@ -20,7 +21,7 @@ def force_reset(profile_id=None):
         close_resp = requests.get(
             close_url,
             params={"user_id": profile_id},
-            headers=config.get_headers(), # <--- Added headers
+            headers=browser_manager.get_headers(), # <--- Added headers
             timeout=10
         ).json()
         

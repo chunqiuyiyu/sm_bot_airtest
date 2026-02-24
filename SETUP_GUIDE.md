@@ -90,7 +90,7 @@ python account_manager.py
 For each account:
 1. Select platform (1-5)
 2. Enter account name (e.g., "Main Channel", "@username")
-3. Enter BitBrowser Profile ID
+3. Enter Adspower Profile ID
 4. Confirm
 
 **Repeat for all accounts you want to use.**
