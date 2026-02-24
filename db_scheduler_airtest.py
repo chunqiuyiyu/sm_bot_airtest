@@ -12,6 +12,7 @@ import psycopg2
 import sys
 import os
 import db_config
+import browser_manager
 
 # Import Airtest bots
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'bots_airtest'))
@@ -88,7 +89,7 @@ def create_schedules_for_job(conn, job_id):
     cur = conn.cursor()
     
     cur.execute("""
-        SELECT sa.id, sa.platform, sa.account_name, sa.bitbrowser_profile_id, 
+        SELECT sa.id, sa.platform, sa.account_name, sa.adspower_profile_id, 
                pw.min_hour, pw.max_hour
         FROM social_accounts sa
         JOIN platform_windows pw ON sa.platform = pw.platform
@@ -129,7 +130,7 @@ def fetch_next_pending_post(conn):
     query = """
         SELECT ps.id, ps.queue_id, ps.account_id, ps.platform, ps.scheduled_time,
                sq.video_path, sq.title, sq.description, sq.link,
-               sa.account_name, sa.bitbrowser_profile_id
+               sa.account_name, sa.adspower_profile_id
         FROM platform_schedules ps
         JOIN social_queue sq ON ps.queue_id = sq.id
         JOIN social_accounts sa ON ps.account_id = sa.id
@@ -346,7 +347,7 @@ def main():
         if getattr(config, "PREOPEN_BROWSER_IN_SCHEDULER", False):
             print(f"   🚀 Pre-launching browser for profile: {post['profile_id']}")
             # config.open_browser handles converting ID to name if in CV mode
-            if not config.open_browser(post['profile_id']):
+            if not browser_manager.open_browser(post['profile_id']):
                 print("   ❌ Failed to open browser! Skipping job.")
                 # Update DB to failed so it doesn't get stuck in a loop
                 update_post_status(conn, post['schedule_id'], False, "Failed to open browser")
