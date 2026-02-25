@@ -76,8 +76,6 @@ def run_pinterest_bot():
             if helper.safe_touch('description_field', timeout=2, threshold=0.7):
                 desc_focused = True
                 break
-            print(f"   [WARN] Description field not found; scrolling down ({i+1}/6)...")
-            pyautogui.scroll(-400)
             time.sleep(0.8)
 
         if not desc_focused:
