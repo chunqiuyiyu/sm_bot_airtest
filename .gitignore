@@ -48,6 +48,7 @@ log/
 
 
 # Templates - KEEP the PNG files (they're committed to repo)
+templates/adspower/
 
 # Database backups
 *.sql.backup
