@@ -212,7 +212,7 @@ class AdsPowerLauncher:
         # Short timeout because it might not exist if search is already empty
         if self.safe_click('reset_button', timeout=2, threshold=0.8):
             print("   âœ… Reset button found and clicked.")
-            time.sleep(0.5) # Wait for UI update
+            time.sleep(2.5) # Wait for UI update
         else:
             print("   (No reset button found - search likely clean)")
 
